@@ -1,5 +1,5 @@
 // Версию кэша меняем при каждом обновлении приложения: v2, v3, ...
-const CACHE = 'winansy-v4';
+const CACHE = 'winansy-v5';
 // Имена файлов — ровно как в репозитории (GitHub различает регистр букв)
 const FILES = ['./', './index.html', './manifest.webmanifest', './Icon-192.PNG', './Icon-512.PNG'];
 

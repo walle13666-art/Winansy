@@ -88,6 +88,13 @@ label{font-size:11px;color:var(--muted)}
 .entry{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-size:13px}
 .entry:last-child{border:0}
 .entry strong{white-space:nowrap}
+.entry em{font-style:normal;color:var(--dim)}
+.cats{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.catrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 0;font-size:13px}
+.catrow .cb{grid-column:1/-1;height:6px;background:#26231c;border-radius:6px;overflow:hidden}
+.catrow .cb i{display:block;height:100%;background:var(--gold);border-radius:6px}
+.catrow b{font-weight:700;white-space:nowrap}
+.catrow span.p{color:var(--muted);font-weight:400;margin-left:6px}
 .chart{display:flex;align-items:flex-end;gap:10px;height:90px;margin:14px 0 4px;padding:0 2px}
 .wk{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%}
 .bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
@@ -240,6 +247,7 @@ footer{text-align:center;color:var(--dim);font-size:10px;padding:20px 0}
  <form id="entryForm">
   <div class="field"><label for="type">Тип операции</label><select id="type"><option value="income">Доход</option><option value="expense">Расход</option><option value="debt">Платёж по долгу</option></select></div>
   <div class="field"><label for="amount" id="amountLabel">Сумма</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></div>
+  <div class="field full" id="catBox"><label for="cat">Категория</label><select id="cat"></select></div>
   <div class="field full" id="debtWhichBox" hidden><label for="debtWhich">Какой долг</label><select id="debtWhich"></select></div>
   <div class="field full"><label for="note">Комментарий</label><input id="note" maxlength="80" placeholder="Например: оплата за работу"></div>
   <div class="field full"><button type="submit" style="width:100%">Добавить операцию</button></div>
@@ -250,6 +258,7 @@ footer{text-align:center;color:var(--dim);font-size:10px;padding:20px 0}
  </div>
  <div class="chart" id="chart"></div>
  <div class="legend"><span><b style="background:var(--gold)"></b>Доходы</span><span><b style="background:#4a463d"></b>Расходы</span><span>по неделям месяца</span></div>
+ <div class="cats" id="catsBox"><div class="row"><strong style="font-size:13px">Расходы по категориям</strong><span class="small" style="margin:0">этот месяц</span></div><div id="catList"></div></div>
  <div class="row" style="margin-top:16px"><strong style="font-size:13px">Последние операции</strong><button class="btn secondary" id="export">Экспорт CSV</button></div>
  <div id="entries"></div>
 </section>
@@ -336,6 +345,15 @@ const save=()=>{chain=chain.then(persist).catch(()=>alert('Не удалось �
 const fmt=n=>{try{return new Intl.NumberFormat('ru-RU',{style:'currency',currency:data.settings.currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (Number(n)||0).toFixed(2)}};
 const fmt0=n=>{try{return new Intl.NumberFormat('ru-RU',{style:'currency',currency:data.settings.currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:0}).format(Number(n)||0)}catch(e){return String(Math.round(n))}};
 const fmtS=n=>Math.abs(Number(n)||0)>=1000?fmt0(n):fmt(n);
+const CATS={expense:['Еда и продукты','Кафе и напитки','Транспорт','Жильё и коммуналка','Связь и подписки','Здоровье','Одежда','Развлечения','Работа и материалы','Другое'],income:['Основная работа','Подработка','Продажи','Подарки','Другое']};
+function fillCats(){const t=$('type').value;$('catBox').hidden=t==='debt';$('debtWhichBox').hidden=t!=='debt';if(t==='debt')return;const cur=$('cat').value;$('cat').innerHTML=CATS[t].map(c=>`<option>${esc(c)}</option>`).join('');if(CATS[t].includes(cur))$('cat').value=cur}
+function renderCats(me){
+ const exp=me.filter(e=>e.type==='expense');const total=exp.reduce((a,e)=>a+e.amount,0);
+ if(!total){$('catList').innerHTML='<div class="small">В этом месяце расходов ещё нет.</div>';return}
+ const m={};exp.forEach(e=>{const c=e.cat||'Без категории';m[c]=(m[c]||0)+e.amount});
+ const rows=Object.entries(m).sort((a,b)=>b[1]-a[1]);const max=rows[0][1];
+ $('catList').innerHTML=rows.map(([c,v])=>`<div class="catrow"><span>${esc(c)}</span><b>${esc(fmt(v))}<span class="p">${Math.round(v/total*100)}%</span></b><div class="cb"><i style="width:${v/max*100}%"></i></div></div>`).join('');
+}
 const debtTotal=()=>data.debts.reduce((s,x)=>s+x.amount,0);
 
 /* ---------- задачи ---------- */
@@ -401,14 +419,14 @@ function render(){
  $('debtCards').innerHTML=data.debts.length?data.debts.map(x=>`<div class="card"><div class="label">${esc(x.name)}</div><div class="value num">${esc(fmtS(x.amount))}</div><div class="small">${x.amount>0?'Осталось':'Погашен'}</div></div>`).join(''):'<div class="card" style="grid-column:1/-1"><div class="small" style="margin:0">Долгов нет.</div></div>';
  const opts=data.debts.filter(x=>x.amount>0);
  $('debtWhich').innerHTML=opts.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${esc(fmt(x.amount))}</option>`).join('')||'<option value="">Нет открытых долгов</option>';
- $('debtWhichBox').hidden=$('type').value!=='debt';
  $('amountLabel').textContent='Сумма ('+s.currency+')';
  renderTasks();
  const now=new Date();const me=data.entries.filter(e=>{const d=new Date(e.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
  $('monthIncome').textContent=fmtS(me.filter(e=>e.type==='income').reduce((a,e)=>a+e.amount,0));
  $('monthExpense').textContent=fmtS(me.filter(e=>e.type!=='income').reduce((a,e)=>a+e.amount,0));
  renderChart();
- $('entries').innerHTML=data.entries.slice().reverse().slice(0,12).map(e=>`<div class="entry"><span>${new Date(e.date).toLocaleDateString('ru-RU')} · ${esc(e.note||({income:'Доход',expense:'Расход',debt:'Платёж по долгу'}[e.type]))}</span><strong class="num ${e.type==='income'?'positive':'negative'}">${e.type==='income'?'+':'−'}${esc(fmt(e.amount))}</strong></div>`).join('')||'<div class="small">Пока операций нет.</div>';
+ renderCats(me);
+ $('entries').innerHTML=data.entries.slice().reverse().slice(0,12).map(e=>`<div class="entry"><span>${new Date(e.date).toLocaleDateString('ru-RU')} · ${esc(e.note||e.cat||({income:'Доход',expense:'Расход',debt:'Платёж по долгу'}[e.type]))}${e.note&&e.cat?' <em>· '+esc(e.cat)+'</em>':''}</span><strong class="num ${e.type==='income'?'positive':'negative'}">${e.type==='income'?'+':'−'}${esc(fmt(e.amount))}</strong></div>`).join('')||'<div class="small">Пока операций нет.</div>';
  $('backupInfo').textContent=data.lastBackup?'Последняя копия: '+new Date(data.lastBackup).toLocaleDateString('ru-RU')+(ckey?' · зашифрована PIN':''):'Копий ещё не было.';
 }
 
@@ -461,14 +479,14 @@ $('resetTasks').onclick=()=>{data.tasks={};save();render()};
 $('editTasks').onclick=()=>{editing=!editing;render()};
 $('editList').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;const t=data.taskList.find(x=>x.id===id);if(!t||!confirm('Удалить задачу «'+t.title+'»?'))return;data.taskList=data.taskList.filter(x=>x.id!==id);delete data.tasks[id];save();render()});
 $('addTaskForm').onsubmit=e=>{e.preventDefault();const title=$('newTitle').value.trim();if(!title)return;data.taskList.push({id:'u'+uid(),title,desc:$('newDesc').value.trim()});e.target.reset();save();render()};
-$('type').onchange=()=>{$('debtWhichBox').hidden=$('type').value!=='debt'};
+$('type').onchange=fillCats;
 $('entryForm').onsubmit=e=>{
  e.preventDefault();const amount=Number($('amount').value);if(!amount||amount<=0)return;const type=$('type').value;
  if(type==='debt'){const d=data.debts.find(x=>x.id===$('debtWhich').value);if(d)d.amount=Math.max(0,d.amount-amount)}
- data.entries.push({type,amount,note:$('note').value,date:new Date().toISOString()});
- data.cash+=type==='income'?amount:-amount;save();e.target.reset();$('debtWhichBox').hidden=true;render();
+ const ent={type,amount,note:$('note').value,date:new Date().toISOString()};if(type!=='debt')ent.cat=$('cat').value;data.entries.push(ent);
+ data.cash+=type==='income'?amount:-amount;save();e.target.reset();fillCats();render();
 };
-$('export').onclick=()=>{const rows=[['date','type','amount','currency','note'],...data.entries.map(e=>[e.date,e.type,e.amount,data.settings.currency,(e.note||'').replaceAll('"','""')])];download('winansy-journal.csv',rows.map(r=>r.map(v=>'"'+v+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
+$('export').onclick=()=>{const rows=[['date','type','category','amount','currency','note'],...data.entries.map(e=>[e.date,e.type,e.cat||'',e.amount,data.settings.currency,(e.note||'').replaceAll('"','""')])];download('winansy-journal.csv',rows.map(r=>r.map(v=>'"'+v+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
 $('backup').onclick=async()=>{
  data.lastBackup=new Date().toISOString();save();
  const body=ckey?{winansy:'enc-backup',...(await sealWith(ckey,csalt,data))}:data;
@@ -482,7 +500,7 @@ $('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMs
 function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
 /* ---------- запуск ---------- */
-function start(){$('lock').hidden=true;$('app').hidden=false;render();if(!data.setupDone)openSetup()}
+function start(){$('lock').hidden=true;$('app').hidden=false;fillCats();render();if(!data.setupDone)openSetup()}
 $('unlockForm').onsubmit=async e=>{
  e.preventDefault();const msg=$('unlockMsg');msg.textContent='';
  try{const box=JSON.parse(localStorage.getItem(KEY_ENC));const o=await openWith($('unlockPin').value,box);ckey=o.key;csalt=o.salt;data=normalize(o.obj);$('unlockPin').value='';start()}

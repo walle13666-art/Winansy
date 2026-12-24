@@ -89,6 +89,47 @@ label{font-size:11px;color:var(--muted)}
 .entry:last-child{border:0}
 .entry strong{white-space:nowrap}
 .entry em{font-style:normal;color:var(--dim)}
+.calendar{margin:18px 0 18px;padding-top:16px;border-top:1px solid var(--line)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px}
+.cal-title{font-size:15px;font-weight:800;text-transform:capitalize;letter-spacing:-.2px}
+.cal-nav{display:flex;align-items:center;gap:6px}
+.cal-nav button{min-width:38px;min-height:38px;padding:7px 10px;border-radius:11px}
+.cal-nav #calToday{min-width:68px;font-size:11px}
+.cal-mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px;padding:4px;background:#090908;border:1px solid var(--line);border-radius:13px}
+.cal-mode button{min-height:36px;padding:8px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:12px}
+.cal-mode button.active{background:linear-gradient(135deg,#fbe7a6,#e7b553 55%,#b07a2c);color:#140f05;box-shadow:0 3px 12px rgba(231,181,83,.14)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal-weekday{text-align:center;color:var(--dim);font-size:10px;font-weight:700;padding:4px 0 6px;letter-spacing:.2px}
+.cal-day{position:relative;min-width:0;min-height:64px;padding:8px 2px 6px;background:linear-gradient(180deg,#10100e,#090908);border:1px solid #25231e;border-radius:11px;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;touch-action:manipulation;transition:border-color .15s,background .15s,transform .15s}
+.cal-day .dn{font-size:13px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
+.cal-day .day-dots{display:flex;align-items:center;justify-content:center;gap:4px;min-height:6px}
+.cal-day .day-dot{width:5px;height:5px;border-radius:50%;display:block;background:var(--dim)}
+.cal-day .day-dot.in{background:var(--green);box-shadow:0 0 6px rgba(185,212,143,.35)}
+.cal-day .day-dot.out{background:var(--red);box-shadow:0 0 6px rgba(239,143,110,.3)}
+.cal-day.muted-day{opacity:.28}
+.cal-day.today:not(.selected){border-color:#8b672f;background:#17130c}
+.cal-day.today:not(.selected) .dn{color:var(--g1)}
+.cal-day.selected{background:linear-gradient(155deg,#382b15,#21190e 70%);border-color:var(--g2);box-shadow:inset 0 0 0 1px #8e672b,0 4px 14px rgba(231,181,83,.12)}
+.cal-day.selected .dn{color:var(--g1)}
+.cal-day.empty{visibility:hidden}
+.day-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:17px 0 9px;padding:12px;background:linear-gradient(135deg,#17140e,#0c0c0b);border:1px solid var(--line2);border-radius:14px}
+.day-panel-head .eyebrow{font-size:9px;letter-spacing:1.3px}
+.day-head{margin:4px 0 0;font-size:14px;font-weight:800;text-transform:capitalize}
+.day-totals{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+.day-total-in{color:var(--green)}.day-total-out{color:var(--red)}
+.day-entry{padding:10px 9px;margin:0 0 7px;background:linear-gradient(145deg,#141412,#0d0d0c);border:1px solid #26241f;border-radius:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.day-entry:last-child{margin-bottom:0}
+.day-entry .meta{font-size:12px;min-width:0;overflow-wrap:anywhere}
+.day-entry .meta strong{font-size:12px}
+.day-entry .meta small{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-top:4px}
+.day-entry .actions{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.day-entry .actions button{min-width:34px;min-height:34px;padding:6px 7px;font-size:10px;border-radius:9px}
+.day-entry .amount{font-size:12px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+#selectedDayEntries>.small{display:block;padding:15px 12px;background:#0d0d0c;border:1px dashed var(--line2);border-radius:12px;text-align:center;line-height:1.5}
+.entry-form-actions{display:flex;gap:8px}
+@media(max-width:380px){.cal-grid{gap:3px}.cal-day{min-height:56px;border-radius:9px;padding-top:7px}.cal-weekday{font-size:9px}.day-panel-head{padding:10px}.day-entry{padding:9px 7px;gap:5px}.day-entry .actions{gap:3px}.day-entry .actions button{min-width:31px;padding:5px}.day-entry .amount{font-size:11px}}
+.entry-form-actions button{flex:1}
+
 .cats{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .catrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 0;font-size:13px}
 .catrow .cb{grid-column:1/-1;height:6px;background:#26231c;border-radius:6px;overflow:hidden}
@@ -249,9 +290,23 @@ footer{text-align:center;color:var(--dim);font-size:10px;padding:20px 0}
   <div class="field"><label for="amount" id="amountLabel">Сумма</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></div>
   <div class="field full" id="catBox"><label for="cat">Категория</label><select id="cat"></select></div>
   <div class="field full" id="debtWhichBox" hidden><label for="debtWhich">Какой долг</label><select id="debtWhich"></select></div>
-  <div class="field full"><label for="note">Комментарий</label><input id="note" maxlength="80" placeholder="Например: оплата за работу"></div>
-  <div class="field full"><button type="submit" style="width:100%">Добавить операцию</button></div>
+  <div class="field"><label for="entryDate">Дата операции</label><input id="entryDate" type="date" required></div>
+  <div class="field"><label for="note">Комментарий</label><input id="note" maxlength="80" placeholder="Например: оплата за работу"></div>
+  <div class="field full"><div class="entry-form-actions"><button type="submit" id="entrySubmit">Добавить операцию</button><button type="button" class="btn secondary" id="cancelEntryEdit" hidden>Отмена</button></div></div>
  </form>
+ <div class="calendar">
+  <div class="cal-head">
+   <div class="cal-title" id="calendarTitle"></div>
+   <div class="cal-nav"><button class="btn secondary" id="calPrev" aria-label="Предыдущий период">‹</button><button class="btn secondary" id="calToday">Сегодня</button><button class="btn secondary" id="calNext" aria-label="Следующий период">›</button></div>
+  </div>
+  <div class="cal-mode"><button class="btn secondary active" id="calWeek">Неделя</button><button class="btn secondary" id="calMonth">Месяц</button></div>
+  <div class="cal-grid" id="calendarGrid" aria-label="Календарь операций"></div>
+  <div class="day-panel-head">
+   <div><div class="eyebrow">ОПЕРАЦИИ ЗА ДЕНЬ</div><div class="day-head" id="selectedDayTitle"></div></div>
+   <div class="day-totals" id="selectedDayTotal" aria-live="polite"></div>
+  </div>
+  <div id="selectedDayEntries"></div>
+ </div>
  <div class="grid" style="margin-bottom:0">
   <div><div class="label">Доходы за месяц</div><div class="value num positive" id="monthIncome"></div></div>
   <div><div class="label">Расходы за месяц</div><div class="value num" id="monthExpense"></div></div>
@@ -292,6 +347,9 @@ const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayKey=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const parseDay=k=>{const [y,m,d]=String(k).split('-').map(Number);return new Date(y,m-1,d,12,0,0,0)};
+const entryDay=e=>/^\d{4}-\d{2}-\d{2}$/.test(String(e.date||''))?e.date:dayKey(new Date(e.date||Date.now()));
+const prettyDay=k=>parseDay(k).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 const NEUTRAL_TASKS=[
@@ -309,7 +367,12 @@ function normalize(raw){
  // старый формат долгов {ключ: сумма} → список без личных подписей
  if(d.debts&&!Array.isArray(d.debts)){let n=1;d.debts=Object.values(d.debts).filter(a=>Number(a)>0).map(a=>({id:uid(),name:'Долг '+(n++),amount:Number(a)}))}
  d.debts=(d.debts||[]).map(x=>({id:x.id||uid(),name:String(x.name||'Долг'),amount:Math.max(0,Number(x.amount)||0)}));
- d.entries=Array.isArray(d.entries)?d.entries:[];
+ d.entries=Array.isArray(d.entries)?d.entries.map(e=>{
+  const originalDate=e&&e.date?e.date:new Date().toISOString();
+  // Сохраняем прежний отображавшийся локальный день, а исходный timestamp — как время внесения.
+  const operationDate=/^\d{4}-\d{2}-\d{2}$/.test(String(originalDate))?String(originalDate):dayKey(new Date(originalDate));
+  return {...e,date:operationDate,createdAt:e.createdAt||originalDate};
+ }):[];
  d.tasks=d.tasks||{};
  Object.keys(d.tasks).forEach(k=>{if(/^\d+$/.test(k)){d.tasks['t'+k]=d.tasks[k];delete d.tasks[k]}});
  if(!Array.isArray(d.taskList)||!d.taskList.length)d.taskList=NEUTRAL_TASKS.map(t=>({...t}));
@@ -363,13 +426,13 @@ function autoTasks(){
  if(!data.lastBackup)out.push({id:'a-backup',title:'Скачать резервную копию',desc:'Копии ещё не было — без неё данные можно потерять.',sys:true});
  else{const days=Math.floor((now-new Date(data.lastBackup))/864e5);if(days>=7)out.push({id:'a-backup',title:'Скачать резервную копию',desc:'Последняя копия была '+days+' дн. назад.',sys:true})}
  if(debt>0&&Number(data.debtPayment)>0){
-  const paid=data.entries.some(e=>{const d=new Date(e.date);return e.type==='debt'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  const paid=data.entries.some(e=>{const d=parseDay(entryDay(e));return e.type==='debt'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
   if(!paid&&now.getDate()>=20)out.push({id:'a-debt',title:'Платёж по долгу за этот месяц',desc:'В этом месяце платежа ещё не было. План: '+fmt(Math.min(data.debtPayment,debt))+'.',sys:true});
  }
  if(data.cash<0)out.push({id:'a-cash',title:'Свободные деньги ниже нуля',desc:'Найти доход или отложить необязательный расход.',sys:true});
  return out;
 }
-const loggedOn=k=>data.entries.some(e=>dayKey(new Date(e.date))===k);
+const loggedOn=k=>data.entries.some(e=>entryDay(e)===k);
 const isDone=t=>t.auto==='log'?(loggedOn(dayKey())||!!data.tasks[t.id]):!!data.tasks[t.id];
 function rollDay(){
  const today=dayKey();if(data.tasksDate===today)return;
@@ -391,7 +454,7 @@ function renderTasks(){
 /* ---------- главный экран ---------- */
 function renderChart(){
  const now=new Date(),m=now.getMonth(),y=now.getFullYear();const wk=[0,0,0,0,0].map(()=>({i:0,o:0}));
- data.entries.forEach(e=>{const d=new Date(e.date);if(d.getMonth()!==m||d.getFullYear()!==y)return;const w=Math.min(4,Math.floor((d.getDate()-1)/7));if(e.type==='income')wk[w].i+=e.amount;else wk[w].o+=e.amount});
+ data.entries.forEach(e=>{const d=parseDay(entryDay(e));if(d.getMonth()!==m||d.getFullYear()!==y)return;const w=Math.min(4,Math.floor((d.getDate()-1)/7));if(e.type==='income')wk[w].i+=e.amount;else wk[w].o+=e.amount});
  const max=Math.max(1,...wk.map(w=>Math.max(w.i,w.o)));const labels=['1–7','8–14','15–21','22–28','29+'];
  $('chart').innerHTML=wk.map((w,k)=>`<div class="wk"><div class="bars"><i class="in" style="height:${w.i/max*100}%"></i><i class="out" style="height:${w.o/max*100}%"></i></div><span>${labels[k]}</span></div>`).join('');
 }
@@ -421,14 +484,102 @@ function render(){
  $('debtWhich').innerHTML=opts.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${esc(fmt(x.amount))}</option>`).join('')||'<option value="">Нет открытых долгов</option>';
  $('amountLabel').textContent='Сумма ('+s.currency+')';
  renderTasks();
- const now=new Date();const me=data.entries.filter(e=>{const d=new Date(e.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+ const now=new Date();const me=data.entries.filter(e=>{const d=parseDay(entryDay(e));return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
  $('monthIncome').textContent=fmtS(me.filter(e=>e.type==='income').reduce((a,e)=>a+e.amount,0));
  $('monthExpense').textContent=fmtS(me.filter(e=>e.type!=='income').reduce((a,e)=>a+e.amount,0));
  renderChart();
  renderCats(me);
- $('entries').innerHTML=data.entries.slice().reverse().slice(0,12).map(e=>`<div class="entry"><span>${new Date(e.date).toLocaleDateString('ru-RU')} · ${esc(e.note||e.cat||({income:'Доход',expense:'Расход',debt:'Платёж по долгу'}[e.type]))}${e.note&&e.cat?' <em>· '+esc(e.cat)+'</em>':''}</span><strong class="num ${e.type==='income'?'positive':'negative'}">${e.type==='income'?'+':'−'}${esc(fmt(e.amount))}</strong></div>`).join('')||'<div class="small">Пока операций нет.</div>';
+ renderCalendar();
+ $('entries').innerHTML=data.entries.slice().reverse().slice(0,12).map(e=>`<div class="entry"><span>${parseDay(entryDay(e)).toLocaleDateString('ru-RU')} · ${esc(e.note||e.cat||({income:'Доход',expense:'Расход',debt:'Платёж по долгу'}[e.type]))}${e.note&&e.cat?' <em>· '+esc(e.cat)+'</em>':''}</span><strong class="num ${e.type==='income'?'positive':'negative'}">${e.type==='income'?'+':'−'}${esc(fmt(e.amount))}</strong></div>`).join('')||'<div class="small">Пока операций нет.</div>';
  $('backupInfo').textContent=data.lastBackup?'Последняя копия: '+new Date(data.lastBackup).toLocaleDateString('ru-RU')+(ckey?' · зашифрована PIN':''):'Копий ещё не было.';
 }
+
+
+/* ---------- календарь и операции выбранного дня ---------- */
+let selectedDate=dayKey(),calendarMode='week',calendarCursor=parseDay(selectedDate),editingEntryId=null;
+const moneyMap=()=>{
+ const map={};
+ data.entries.forEach(e=>{
+  const k=entryDay(e);if(!map[k])map[k]={income:0,out:0};
+  if(e.type==='income')map[k].income+=Number(e.amount)||0;else map[k].out+=Number(e.amount)||0;
+ });
+ return map;
+};
+function renderCalendar(){
+ if(!data)return;
+ const grid=$('calendarGrid'),map=moneyMap(),weekdays=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+ let dates=[];
+ if(calendarMode==='week'){
+  const first=parseDay(selectedDate);const offset=(first.getDay()+6)%7;first.setDate(first.getDate()-offset);
+  dates=Array.from({length:7},(_,i)=>{const d=new Date(first);d.setDate(first.getDate()+i);return d});
+  const a=dates[0],b=dates[6];
+  $('calendarTitle').textContent=a.getMonth()===b.getMonth()?a.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):a.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' — '+b.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});
+ }else{
+  const first=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth(),1,12);
+  const offset=(first.getDay()+6)%7;
+  const start=new Date(first);start.setDate(first.getDate()-offset);
+  dates=Array.from({length:42},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);return d});
+  $('calendarTitle').textContent=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+ }
+ $('calWeek').classList.toggle('active',calendarMode==='week');$('calMonth').classList.toggle('active',calendarMode==='month');
+ grid.innerHTML=weekdays.map(x=>`<div class="cal-weekday">${x}</div>`).join('')+dates.map(d=>{
+  const k=dayKey(d),v=map[k]||{income:0,out:0};
+  const cls=['cal-day',k===selectedDate?'selected':'',k===dayKey()?'today':'',calendarMode==='month'&&d.getMonth()!==calendarCursor.getMonth()?'muted-day':''].filter(Boolean).join(' ');
+  const details=[];if(v.income)details.push('доходы '+fmt(v.income));if(v.out)details.push('расходы '+fmt(v.out));
+  const dots=`<span class="day-dots" aria-hidden="true">${v.income?'<i class="day-dot in"></i>':''}${v.out?'<i class="day-dot out"></i>':''}</span>`;
+  return `<button type="button" class="${cls}" data-day="${k}" aria-label="${prettyDay(k)}${details.length?': '+esc(details.join(', ')):', операций нет'}" aria-pressed="${k===selectedDate}"><span class="dn">${d.getDate()}</span>${dots}</button>`;
+ }).join('');
+ $('selectedDayTitle').textContent=prettyDay(selectedDate);
+ const items=data.entries.map((e,i)=>({e,i})).filter(x=>entryDay(x.e)===selectedDate).sort((a,b)=>String(b.e.createdAt||'').localeCompare(String(a.e.createdAt||'')));
+ const dayIncome=items.filter(x=>x.e.type==='income').reduce((sum,x)=>sum+(Number(x.e.amount)||0),0);
+ const dayOut=items.filter(x=>x.e.type!=='income').reduce((sum,x)=>sum+(Number(x.e.amount)||0),0);
+ $('selectedDayTotal').innerHTML=`${dayIncome?`<span class="day-total-in">+${esc(fmt(dayIncome))}</span>`:''}${dayOut?`<span class="day-total-out">−${esc(fmt(dayOut))}</span>`:''}${!dayIncome&&!dayOut?'<span class="muted">Нет операций</span>':''}`;
+ $('selectedDayEntries').innerHTML=items.map(({e,i})=>{
+  const label=e.type==='income'?'Доход':e.type==='expense'?'Расход':'Платёж по долгу';
+  const detail=[e.cat,e.note].filter(Boolean).map(esc).join(' · ');
+  const editable=e.type!=='debt';
+  return `<div class="day-entry"><div class="meta"><strong>${label}</strong><small>${detail||'Без комментария'}${e.createdAt?' · внесено '+new Date(e.createdAt).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}</small></div><div class="actions"><span class="amount ${e.type==='income'?'positive':'negative'}">${e.type==='income'?'+':'−'}${esc(fmt(e.amount))}</span>${editable?`<button type="button" class="btn secondary" data-edit-entry="${i}">Изм.</button><button type="button" class="btn danger" data-delete-entry="${i}">×</button>`:'<span class="small">долг</span>'}</div></div>`;
+ }).join('')||'<div class="small">За этот день операций нет. Выбери дату в форме и добавь первую запись.</div>';
+}
+function chooseDay(k){
+ selectedDate=k;calendarCursor=parseDay(k);$('entryDate').value=k;renderCalendar();
+}
+$('calendarGrid').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b)chooseDay(b.dataset.day)});
+$('calWeek').onclick=()=>{calendarMode='week';renderCalendar()};
+$('calMonth').onclick=()=>{calendarMode='month';calendarCursor=parseDay(selectedDate);renderCalendar()};
+$('calToday').onclick=()=>chooseDay(dayKey());
+$('calPrev').onclick=()=>{
+ if(calendarMode==='week'){const d=parseDay(selectedDate);d.setDate(d.getDate()-7);chooseDay(dayKey(d))}
+ else{const d=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1,12);chooseDay(dayKey(d))}
+};
+$('calNext').onclick=()=>{
+ if(calendarMode==='week'){const d=parseDay(selectedDate);d.setDate(d.getDate()+7);chooseDay(dayKey(d))}
+ else{const d=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1,12);chooseDay(dayKey(d))}
+};
+$('entryDate').addEventListener('change',()=>{if($('entryDate').value)chooseDay($('entryDate').value)});
+function resetEntryEditor(){
+ editingEntryId=null;$('entryForm').reset();$('entryDate').value=selectedDate;
+ $('entrySubmit').textContent='Добавить операцию';$('cancelEntryEdit').hidden=true;fillCats();
+}
+$('cancelEntryEdit').onclick=resetEntryEditor;
+$('selectedDayEntries').addEventListener('click',e=>{
+ const edit=e.target.closest('[data-edit-entry]');
+ if(edit){
+  const i=Number(edit.dataset.editEntry),ent=data.entries[i];if(!ent||ent.type==='debt')return;
+  editingEntryId=i;$('type').value=ent.type;fillCats();$('amount').value=ent.amount;$('note').value=ent.note||'';
+  $('entryDate').value=entryDay(ent);selectedDate=entryDay(ent);calendarCursor=parseDay(selectedDate);
+  if(ent.cat&&Array.from($('cat').options).some(o=>o.value===ent.cat))$('cat').value=ent.cat;
+  $('entrySubmit').textContent='Сохранить изменения';$('cancelEntryEdit').hidden=false;renderCalendar();
+  $('entryForm').scrollIntoView({behavior:'smooth',block:'center'});return;
+ }
+ const del=e.target.closest('[data-delete-entry]');
+ if(del){
+  const i=Number(del.dataset.deleteEntry),ent=data.entries[i];if(!ent||ent.type==='debt')return;
+  if(!confirm('Удалить эту операцию?'))return;
+  data.cash+=ent.type==='income'?-Number(ent.amount):Number(ent.amount);
+  data.entries.splice(i,1);save();render();
+ }
+});
 
 /* ---------- экран настройки ---------- */
 let draftDebts=[];
@@ -482,9 +633,21 @@ $('addTaskForm').onsubmit=e=>{e.preventDefault();const title=$('newTitle').value
 $('type').onchange=fillCats;
 $('entryForm').onsubmit=e=>{
  e.preventDefault();const amount=Number($('amount').value);if(!amount||amount<=0)return;const type=$('type').value;
- if(type==='debt'){const d=data.debts.find(x=>x.id===$('debtWhich').value);if(d)d.amount=Math.max(0,d.amount-amount)}
- const ent={type,amount,note:$('note').value,date:new Date().toISOString()};if(type!=='debt')ent.cat=$('cat').value;data.entries.push(ent);
- data.cash+=type==='income'?amount:-amount;save();e.target.reset();fillCats();render();
+ const operationDate=$('entryDate').value||selectedDate;
+ if(editingEntryId!==null){
+  if(type==='debt'){alert('Платёж по долгу нельзя изменить здесь: он влияет на остаток долга.');return}
+  const old=data.entries[editingEntryId];if(!old||old.type==='debt')return;
+  const oldImpact=old.type==='income'?Number(old.amount):-Number(old.amount);
+  const newImpact=type==='income'?amount:-amount;
+  data.cash+=newImpact-oldImpact;
+  data.entries[editingEntryId]={...old,type,amount,note:$('note').value,date:operationDate,createdAt:old.createdAt||new Date().toISOString(),cat:$('cat').value};
+ }else{
+  if(type==='debt'){const d=data.debts.find(x=>x.id===$('debtWhich').value);if(!d){alert('Сначала выбери открытый долг.');return}d.amount=Math.max(0,d.amount-amount)}
+  const ent={type,amount,note:$('note').value,date:operationDate,createdAt:new Date().toISOString()};
+  if(type!=='debt')ent.cat=$('cat').value;else ent.debtId=$('debtWhich').value;
+  data.entries.push(ent);data.cash+=type==='income'?amount:-amount;
+ }
+ selectedDate=operationDate;calendarCursor=parseDay(selectedDate);save();resetEntryEditor();render();
 };
 $('export').onclick=()=>{const rows=[['date','type','category','amount','currency','note'],...data.entries.map(e=>[e.date,e.type,e.cat||'',e.amount,data.settings.currency,(e.note||'').replaceAll('"','""')])];download('winansy-journal.csv',rows.map(r=>r.map(v=>'"'+v+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
 $('backup').onclick=async()=>{
@@ -500,7 +663,7 @@ $('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMs
 function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
 /* ---------- запуск ---------- */
-function start(){$('lock').hidden=true;$('app').hidden=false;fillCats();render();if(!data.setupDone)openSetup()}
+function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;fillCats();render();save();if(!data.setupDone)openSetup()}
 $('unlockForm').onsubmit=async e=>{
  e.preventDefault();const msg=$('unlockMsg');msg.textContent='';
  try{const box=JSON.parse(localStorage.getItem(KEY_ENC));const o=await openWith($('unlockPin').value,box);ckey=o.key;csalt=o.salt;data=normalize(o.obj);$('unlockPin').value='';start()}

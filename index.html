@@ -127,6 +127,30 @@ label{font-size:11px;color:var(--muted)}
 .day-entry .amount{font-size:12px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 #selectedDayEntries>.small{display:block;padding:15px 12px;background:#0d0d0c;border:1px dashed var(--line2);border-radius:12px;text-align:center;line-height:1.5}
 .entry-form-actions{display:flex;gap:8px}
+
+/* Фирменный календарь выбора даты — вместо системного iOS date picker */
+.date-picker-trigger{cursor:pointer;background:linear-gradient(180deg,#11110f,#090908)!important;border-color:#514124!important;color:var(--g1)!important;font-weight:750}
+.date-picker-trigger:focus{border-color:var(--g2)!important;box-shadow:0 0 0 3px rgba(231,181,83,.14)!important}
+.date-picker-overlay{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.76);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:18px}
+.date-picker-panel{width:min(100%,390px);background:linear-gradient(160deg,#1b1811,#0c0c0b 78%);border:1px solid #6b5229;border-radius:22px;padding:17px;box-shadow:0 24px 80px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,236,190,.08)}
+.date-picker-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+.date-picker-heading{min-width:0}
+.date-picker-caption{font-size:9px;letter-spacing:1.6px;color:var(--g2);font-weight:800}
+.date-picker-month{font-size:19px;font-weight:850;letter-spacing:-.4px;text-transform:capitalize;margin-top:3px}
+.date-picker-nav{display:flex;gap:6px}
+.date-picker-nav button{width:37px;height:37px;padding:0;border-radius:11px;font-size:21px;line-height:1}
+.date-picker-weekdays,.date-picker-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.date-picker-weekdays{margin-bottom:7px}
+.date-picker-weekdays span{text-align:center;color:var(--dim);font-size:10px;font-weight:800;padding:6px 0}
+.date-picker-day{height:43px;min-width:0;padding:0;border-radius:11px;background:linear-gradient(180deg,#141411,#0a0a09);border:1px solid #29261f;color:var(--text);font-size:13px;font-weight:700}
+.date-picker-day.outside{opacity:.28}
+.date-picker-day.today:not(.chosen){border-color:#80602d;color:var(--g1)}
+.date-picker-day.chosen{background:var(--gold);border-color:#f5d98e;color:#171006;box-shadow:0 3px 13px rgba(231,181,83,.2)}
+.date-picker-day:active{transform:scale(.95)}
+.date-picker-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:15px;padding-top:13px}
+.date-picker-actions button{min-width:92px}
+.date-picker-actions .plain{background:transparent;border-color:transparent;color:var(--muted)}
+@media(max-width:380px){.date-picker-panel{padding:14px;border-radius:19px}.date-picker-day{height:40px}.date-picker-days,.date-picker-weekdays{gap:4px}.date-picker-month{font-size:17px}}
 @media(max-width:380px){.cal-grid{gap:3px}.cal-day{min-height:56px;border-radius:9px;padding-top:7px}.cal-weekday{font-size:9px}.day-panel-head{padding:10px}.day-entry{padding:9px 7px;gap:5px}.day-entry .actions{gap:3px}.day-entry .actions button{min-width:31px;padding:5px}.day-entry .amount{font-size:11px}}
 .entry-form-actions button{flex:1}
 
@@ -290,10 +314,21 @@ footer{text-align:center;color:var(--dim);font-size:10px;padding:20px 0}
   <div class="field"><label for="amount" id="amountLabel">Сумма</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></div>
   <div class="field full" id="catBox"><label for="cat">Категория</label><select id="cat"></select></div>
   <div class="field full" id="debtWhichBox" hidden><label for="debtWhich">Какой долг</label><select id="debtWhich"></select></div>
-  <div class="field"><label for="entryDate">Дата операции</label><input id="entryDate" type="date" required></div>
+  <div class="field"><label for="entryDate">Дата операции</label><input id="entryDate" type="hidden" required><button type="button" id="entryDateButton" class="date-picker-trigger" style="width:100%;text-align:left;margin-top:5px" aria-haspopup="dialog">Выбрать дату</button></div>
   <div class="field"><label for="note">Комментарий</label><input id="note" maxlength="80" placeholder="Например: оплата за работу"></div>
   <div class="field full"><div class="entry-form-actions"><button type="submit" id="entrySubmit">Добавить операцию</button><button type="button" class="btn secondary" id="cancelEntryEdit" hidden>Отмена</button></div></div>
  </form>
+ <div class="date-picker-overlay" id="datePickerOverlay" hidden>
+  <section class="date-picker-panel" role="dialog" aria-modal="true" aria-labelledby="datePickerMonth">
+   <div class="date-picker-top">
+    <div class="date-picker-heading"><div class="date-picker-caption">ДАТА ОПЕРАЦИИ</div><div class="date-picker-month" id="datePickerMonth"></div></div>
+    <div class="date-picker-nav"><button type="button" class="btn secondary" id="datePickerPrev" aria-label="Предыдущий месяц">‹</button><button type="button" class="btn secondary" id="datePickerNext" aria-label="Следующий месяц">›</button></div>
+   </div>
+   <div class="date-picker-weekdays"><span>ПН</span><span>ВТ</span><span>СР</span><span>ЧТ</span><span>ПТ</span><span>СБ</span><span>ВС</span></div>
+   <div class="date-picker-days" id="datePickerDays"></div>
+   <div class="date-picker-actions"><button type="button" class="plain" id="datePickerToday">Сегодня</button><button type="button" id="datePickerDone">Готово</button></div>
+  </section>
+ </div>
  <div class="calendar">
   <div class="cal-head">
    <div class="cal-title" id="calendarTitle"></div>
@@ -542,7 +577,7 @@ function renderCalendar(){
  }).join('')||'<div class="small">За этот день операций нет. Выбери дату в форме и добавь первую запись.</div>';
 }
 function chooseDay(k){
- selectedDate=k;calendarCursor=parseDay(k);$('entryDate').value=k;renderCalendar();
+ selectedDate=k;calendarCursor=parseDay(k);$('entryDate').value=k;if($('entryDateButton'))$('entryDateButton').textContent=formatEntryDate(k);renderCalendar();
 }
 $('calendarGrid').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b)chooseDay(b.dataset.day)});
 $('calWeek').onclick=()=>{calendarMode='week';renderCalendar()};
@@ -556,9 +591,36 @@ $('calNext').onclick=()=>{
  if(calendarMode==='week'){const d=parseDay(selectedDate);d.setDate(d.getDate()+7);chooseDay(dayKey(d))}
  else{const d=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1,12);chooseDay(dayKey(d))}
 };
-$('entryDate').addEventListener('change',()=>{if($('entryDate').value)chooseDay($('entryDate').value)});
+
+
+let datePickerCursor=parseDay(selectedDate);
+function formatEntryDate(k){return parseDay(k).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}
+function renderDatePicker(){
+ $('entryDateButton').textContent=formatEntryDate($('entryDate').value||selectedDate);
+ const first=new Date(datePickerCursor.getFullYear(),datePickerCursor.getMonth(),1,12);
+ $('datePickerMonth').textContent=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+ const offset=(first.getDay()+6)%7;const start=new Date(first);start.setDate(first.getDate()-offset);
+ const chosen=$('entryDate').value||selectedDate,today=dayKey();
+ $('datePickerDays').innerHTML=Array.from({length:42},(_,i)=>{
+  const d=new Date(start);d.setDate(start.getDate()+i);const k=dayKey(d);
+  const cls=['date-picker-day',d.getMonth()!==first.getMonth()?'outside':'',k===chosen?'chosen':'',k===today?'today':''].filter(Boolean).join(' ');
+  return `<button type="button" class="${cls}" data-picker-day="${k}" aria-pressed="${k===chosen}">${d.getDate()}</button>`;
+ }).join('');
+}
+function openDatePicker(){datePickerCursor=parseDay($('entryDate').value||selectedDate);renderDatePicker();$('datePickerOverlay').hidden=false}
+function closeDatePicker(){$('datePickerOverlay').hidden=true}
+$('entryDateButton').addEventListener('click',openDatePicker);
+
+$('datePickerDays').addEventListener('click',e=>{const b=e.target.closest('[data-picker-day]');if(!b)return;$('entryDate').value=b.dataset.pickerDay;renderDatePicker()});
+$('datePickerPrev').onclick=()=>{datePickerCursor=new Date(datePickerCursor.getFullYear(),datePickerCursor.getMonth()-1,1,12);renderDatePicker()};
+$('datePickerNext').onclick=()=>{datePickerCursor=new Date(datePickerCursor.getFullYear(),datePickerCursor.getMonth()+1,1,12);renderDatePicker()};
+$('datePickerToday').onclick=()=>{$('entryDate').value=dayKey();datePickerCursor=parseDay($('entryDate').value);renderDatePicker()};
+$('datePickerDone').onclick=()=>{const k=$('entryDate').value||selectedDate;closeDatePicker();chooseDay(k)};
+$('datePickerOverlay').addEventListener('click',e=>{if(e.target===$('datePickerOverlay'))closeDatePicker()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('datePickerOverlay').hidden)closeDatePicker()});
+
 function resetEntryEditor(){
- editingEntryId=null;$('entryForm').reset();$('entryDate').value=selectedDate;
+ editingEntryId=null;$('entryForm').reset();$('entryDate').value=selectedDate;$('entryDateButton').textContent=formatEntryDate(selectedDate);
  $('entrySubmit').textContent='Добавить операцию';$('cancelEntryEdit').hidden=true;fillCats();
 }
 $('cancelEntryEdit').onclick=resetEntryEditor;
@@ -567,7 +629,7 @@ $('selectedDayEntries').addEventListener('click',e=>{
  if(edit){
   const i=Number(edit.dataset.editEntry),ent=data.entries[i];if(!ent||ent.type==='debt')return;
   editingEntryId=i;$('type').value=ent.type;fillCats();$('amount').value=ent.amount;$('note').value=ent.note||'';
-  $('entryDate').value=entryDay(ent);selectedDate=entryDay(ent);calendarCursor=parseDay(selectedDate);
+  $('entryDate').value=entryDay(ent);selectedDate=entryDay(ent);calendarCursor=parseDay(selectedDate);$('entryDateButton').textContent=formatEntryDate(selectedDate);
   if(ent.cat&&Array.from($('cat').options).some(o=>o.value===ent.cat))$('cat').value=ent.cat;
   $('entrySubmit').textContent='Сохранить изменения';$('cancelEntryEdit').hidden=false;renderCalendar();
   $('entryForm').scrollIntoView({behavior:'smooth',block:'center'});return;
@@ -663,7 +725,7 @@ $('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMs
 function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
 /* ---------- запуск ---------- */
-function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;fillCats();render();save();if(!data.setupDone)openSetup()}
+function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;$('entryDateButton').textContent=formatEntryDate(selectedDate);fillCats();render();save();if(!data.setupDone)openSetup()}
 $('unlockForm').onsubmit=async e=>{
  e.preventDefault();const msg=$('unlockMsg');msg.textContent='';
  try{const box=JSON.parse(localStorage.getItem(KEY_ENC));const o=await openWith($('unlockPin').value,box);ckey=o.key;csalt=o.salt;data=normalize(o.obj);$('unlockPin').value='';start()}

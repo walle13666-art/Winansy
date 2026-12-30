@@ -358,13 +358,14 @@ footer{text-align:center;color:var(--dim);font-size:10px;padding:20px 0}
 <section class="grid" id="debtCards"></section>
 <button class="btn secondary" id="editDebts">Изменить долги и цель</button>
 
-<h2 class="section">Резервная копия<small>Скачивай раз в неделю. Если данные пропадут, восстанови из файла.</small></h2>
+<h2 class="section">Резервная копия<small>Раз в неделю сохраняй в «Файлы» → iCloud Drive. Если данные пропадут, восстанови из файла.</small></h2>
 <section class="card">
  <div class="btnrow"><button class="btn secondary" id="backup">Скачать резервную копию</button><button class="btn secondary" id="restoreBtn">Восстановить из копии</button></div>
  <input type="file" id="restoreFile" accept=".json,application/json" hidden>
  <form id="restorePinForm" hidden style="margin-top:10px;display:grid"><div class="field full"><label for="restorePin">Копия зашифрована. PIN, с которым она сделана:</label><input id="restorePin" type="password" inputmode="numeric" maxlength="12"></div><div class="field full"><button type="submit">Расшифровать и восстановить</button></div></form>
  <div class="small" id="restoreMsg"></div>
  <div class="small" id="backupInfo"></div>
+ <div class="small" id="persistInfo"></div>
 </section>
 
 <div class="notice"><strong>Важно.</strong> Денежный поток = доход − расходы − платёж по долгам (платёж не больше остатка долга; когда долги погашены, он не вычитается). Это личный учёт, а не финансовая консультация.</div>
@@ -733,10 +734,30 @@ $('entryForm').onsubmit=e=>{
 $('export').onclick=()=>{const rows=[['date','type','category','amount','currency','note'],...data.entries.map(e=>[e.date,e.type,e.cat||'',e.amount,data.settings.currency,(e.note||'').replaceAll('"','""')])];download('winansy-journal.csv',rows.map(r=>r.map(v=>'"'+v+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
 $('backup').onclick=async()=>{
  if(storageCorrupt){alert('Копию сейчас сделать нельзя: данные повреждены, файл получился бы пустым.');return}
- data.lastBackup=new Date().toISOString();save();
- const body=ckey?{winansy:'enc-backup',...(await sealWith(ckey,csalt,data))}:data;
- download('winansy-backup-'+dayKey()+'.json',JSON.stringify(body,null,1),'application/json');render();
+ const stamp=new Date().toISOString(),copy={...data,lastBackup:stamp};
+ const body=ckey?{winansy:'enc-backup',...(await sealWith(ckey,csalt,copy))}:copy;
+ const name='winansy-backup-'+dayKey()+'.json',text=JSON.stringify(body,null,1);
+ if(!await shareFile(name,text))return; // меню закрыли — копии нет, дату не меняем
+ data.lastBackup=stamp;save();render();
 };
+// С иконки на iPhone открываем системное меню («Сохранить в Файлы» → iCloud Drive), иначе обычная загрузка
+async function shareFile(name,text){
+ if(navigator.standalone===true&&navigator.canShare){
+  try{
+   const file=new File([text],name,{type:'application/json'});
+   if(navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}
+  }catch(e){if(e&&e.name==='AbortError')return false}
+ }
+ download(name,text,'application/json');return true;
+}
+// Просим систему не удалять данные при нехватке места. Решение принимает сама система.
+async function askPersist(){
+ const el=$('persistInfo');
+ if(navigator.standalone===false&&/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)){el.textContent='Открыто во вкладке Safari: записи здесь и в приложении с иконки хранятся отдельно. Веди учёт только через иконку на экране «Домой».';return}
+ let ok=false;
+ try{if(navigator.storage&&navigator.storage.persist)ok=await navigator.storage.persisted()||await navigator.storage.persist()}catch(e){}
+ el.textContent=ok?'Постоянное хранение: включено.':'Постоянное хранение: система не подтвердила. Делай копию раз в неделю.';
+}
 let pendingBox=null;
 function restoreFrom(obj,box){if(!obj||typeof obj!=='object'||!('cash' in obj)||!Array.isArray(obj.entries))throw new Error('bad');if(!confirm('Заменить текущие данные данными из копии? Операций в копии: '+obj.entries.length))return false;const adopt=storageCorrupt&&!ckey&&box;const keepKey=adopt?box.key:ckey,keepSalt=adopt?box.salt:csalt;data=normalize(obj);data.setupDone=true;ckey=keepKey;csalt=keepSalt;storageCorrupt=false;$('storageWarning').hidden=true;resetEntryEditor();save();render();return true}
 $('restoreBtn').onclick=()=>$('restoreFile').click();
@@ -745,7 +766,7 @@ $('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMs
 function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
 /* ---------- запуск ---------- */
-function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;$('entryDateButton').textContent=formatEntryDate(selectedDate);fillCats();$('storageWarning').hidden=!storageCorrupt;render();save();if(!data.setupDone&&!storageCorrupt)openSetup()
+function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;$('entryDateButton').textContent=formatEntryDate(selectedDate);fillCats();$('storageWarning').hidden=!storageCorrupt;render();save();askPersist();if(!data.setupDone&&!storageCorrupt)openSetup()
  if(storageCorrupt){try{history.scrollRestoration='manual'}catch(e){}const up=()=>window.scrollTo(0,0);up();requestAnimationFrame(up);window.addEventListener('load',()=>setTimeout(up,50),{once:true})} // предупреждение должно быть видно сразу
 }
 $('unlockForm').onsubmit=async e=>{

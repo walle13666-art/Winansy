@@ -429,6 +429,8 @@ async function sealWith(key,salt,obj){
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)));
  return {v:1,kdf:'PBKDF2-SHA256',iter:ITER,salt:b64(salt),iv:b64(iv),ct:b64(ct)};
 }
+// Целы ли сами зашифрованные данные (до проверки PIN)
+function validBox(b){try{return !!b&&unb64(b.salt).length===16&&unb64(b.iv).length===12&&unb64(b.ct).length>16}catch(e){return false}}
 async function openWith(pin,box){
  const key=await deriveKey(pin,unb64(box.salt));
  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.ct));
@@ -439,6 +441,7 @@ async function persist(){
  if(ckey){localStorage.setItem(KEY_ENC,JSON.stringify(await sealWith(ckey,csalt,data)));localStorage.removeItem(KEY)}
  else{localStorage.setItem(KEY,JSON.stringify(data));localStorage.removeItem(KEY_ENC)}
 }
+const CORRUPT_MSG='Сохранение отключено: данные повреждены. Сначала восстанови резервную копию.';
 const save=()=>{if(storageCorrupt)return;chain=chain.then(persist).catch(()=>alert('Не удалось сохранить данные на устройстве. Скачай резервную копию.'))};
 
 /* ---------- формат денег ---------- */
@@ -460,6 +463,7 @@ const debtTotal=()=>data.debts.reduce((s,x)=>s+x.amount,0);
 let editing=false;
 function autoTasks(){
  const out=[];const now=new Date();const debt=debtTotal();
+ if(storageCorrupt)return out;
  if(!data.lastBackup)out.push({id:'a-backup',title:'Скачать резервную копию',desc:'Копии ещё не было — без неё данные можно потерять.',sys:true});
  else{const days=Math.floor((now-new Date(data.lastBackup))/864e5);if(days>=7)out.push({id:'a-backup',title:'Скачать резервную копию',desc:'Последняя копия была '+days+' дн. назад.',sys:true})}
  if(debt>0&&Number(data.debtPayment)>0){
@@ -533,6 +537,15 @@ function render(){
 
 
 /* ---------- календарь и операции выбранного дня ---------- */
+let shownToday=dayKey();
+// Наступил новый день: если была выбрана «сегодняшняя» дата, переводим её на новое сегодня
+function syncToday(){
+ const today=dayKey();if(today===shownToday)return false;
+ const old=shownToday;shownToday=today;if(editingEntryId!==null)return true;
+ if($('entryDate').value===old){$('entryDate').value=today;$('entryDateButton').textContent=formatEntryDate(today)}
+ if(selectedDate===old){selectedDate=today;calendarCursor=parseDay(today)}
+ return true;
+}
 let selectedDate=dayKey(),calendarMode='week',calendarCursor=parseDay(selectedDate),editingEntryId=null;
 const moneyMap=()=>{
  const map={};
@@ -641,7 +654,10 @@ $('selectedDayEntries').addEventListener('click',e=>{
   const i=Number(del.dataset.deleteEntry),ent=data.entries[i];if(!ent||ent.type==='debt')return;
   if(!confirm('Удалить эту операцию?'))return;
   data.cash+=ent.type==='income'?-Number(ent.amount):Number(ent.amount);
-  data.entries.splice(i,1);save();render();
+  data.entries.splice(i,1);
+  // индексы сдвинулись: редактор должен указывать на ту же запись
+  if(editingEntryId===i)resetEntryEditor();else if(editingEntryId!==null&&editingEntryId>i)editingEntryId--;
+  save();render();
  }
 });
 
@@ -658,7 +674,7 @@ function openSetup(){
  $('pinState').textContent=ckey?'PIN включён. Чтобы сменить, введи новый.':'PIN выключен. Данные хранятся на телефоне без шифрования.';
  $('pinState').className='small'+(ckey?' ok':'');
  $('removePin').hidden=!ckey;
- $('cancelSetup').hidden=!data.setupDone;
+ $('cancelSetup').hidden=!data.setupDone&&!storageCorrupt;
  $('setup').hidden=false;$('setup').scrollTop=0;
 }
 function renderDebtEditor(){
@@ -669,6 +685,7 @@ $('debtEditor').addEventListener('click',e=>{const i=e.target.dataset.dd;if(i===
 $('addDebt').onclick=()=>{draftDebts.push({id:uid(),name:'',amount:0});renderDebtEditor();const ins=$('debtEditor').querySelectorAll('input[data-dn]');ins[ins.length-1].focus()};
 $('saveSetup').onclick=async()=>{
  const msg=$('setupMsg');msg.className='msg';
+ if(storageCorrupt){msg.textContent=CORRUPT_MSG;return}
  const p1=$('sPin1').value.trim(),p2=$('sPin2').value.trim();
  if(p1||p2){if(!/^\d{4,12}$/.test(p1)){msg.textContent='PIN — от 4 до 12 цифр.';return}if(p1!==p2){msg.textContent='PIN-коды не совпадают.';return}}
  const s=data.settings;
@@ -696,7 +713,7 @@ $('editList').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)
 $('addTaskForm').onsubmit=e=>{e.preventDefault();const title=$('newTitle').value.trim();if(!title)return;data.taskList.push({id:'u'+uid(),title,desc:$('newDesc').value.trim()});e.target.reset();save();render()};
 $('type').onchange=fillCats;
 $('entryForm').onsubmit=e=>{
- e.preventDefault();const amount=Number($('amount').value);if(!amount||amount<=0)return;const type=$('type').value;
+ e.preventDefault();if(storageCorrupt){alert(CORRUPT_MSG);return}const amount=Number($('amount').value);if(!amount||amount<=0)return;const type=$('type').value;
  const operationDate=$('entryDate').value||selectedDate;
  if(editingEntryId!==null){
   if(type==='debt'){alert('Платёж по долгу нельзя изменить здесь: он влияет на остаток долга.');return}
@@ -715,35 +732,49 @@ $('entryForm').onsubmit=e=>{
 };
 $('export').onclick=()=>{const rows=[['date','type','category','amount','currency','note'],...data.entries.map(e=>[e.date,e.type,e.cat||'',e.amount,data.settings.currency,(e.note||'').replaceAll('"','""')])];download('winansy-journal.csv',rows.map(r=>r.map(v=>'"'+v+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
 $('backup').onclick=async()=>{
+ if(storageCorrupt){alert('Копию сейчас сделать нельзя: данные повреждены, файл получился бы пустым.');return}
  data.lastBackup=new Date().toISOString();save();
  const body=ckey?{winansy:'enc-backup',...(await sealWith(ckey,csalt,data))}:data;
  download('winansy-backup-'+dayKey()+'.json',JSON.stringify(body,null,1),'application/json');render();
 };
 let pendingBox=null;
-function restoreFrom(obj){if(!obj||typeof obj!=='object'||!('cash' in obj)||!Array.isArray(obj.entries))throw new Error('bad');if(!confirm('Заменить текущие данные данными из копии? Операций в копии: '+obj.entries.length))return false;const keepKey=ckey,keepSalt=csalt;data=normalize(obj);data.setupDone=true;ckey=keepKey;csalt=keepSalt;storageCorrupt=false;$('storageWarning').hidden=true;save();render();return true}
+function restoreFrom(obj,box){if(!obj||typeof obj!=='object'||!('cash' in obj)||!Array.isArray(obj.entries))throw new Error('bad');if(!confirm('Заменить текущие данные данными из копии? Операций в копии: '+obj.entries.length))return false;const adopt=storageCorrupt&&!ckey&&box;const keepKey=adopt?box.key:ckey,keepSalt=adopt?box.salt:csalt;data=normalize(obj);data.setupDone=true;ckey=keepKey;csalt=keepSalt;storageCorrupt=false;$('storageWarning').hidden=true;resetEntryEditor();save();render();return true}
 $('restoreBtn').onclick=()=>$('restoreFile').click();
 $('restoreFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const msg=$('restoreMsg');try{const p=JSON.parse(r.result);if(p&&p.winansy==='enc-backup'){pendingBox=p;$('restorePinForm').hidden=false;$('restorePin').focus();msg.textContent=''}else if(restoreFrom(p))msg.textContent='Восстановлено из копии.'}catch(err){msg.textContent='Этот файл не похож на резервную копию WinanSy.'}e.target.value=''};r.readAsText(f)};
-$('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMsg');try{const o=await openWith($('restorePin').value,pendingBox);if(restoreFrom(o.obj)){msg.textContent='Восстановлено из зашифрованной копии.';$('restorePinForm').hidden=true;pendingBox=null}}catch(err){msg.textContent='Неверный PIN для этой копии.'}$('restorePin').value=''};
+$('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMsg');try{const o=await openWith($('restorePin').value,pendingBox);if(restoreFrom(o.obj,o)){msg.textContent='Восстановлено из зашифрованной копии.';$('restorePinForm').hidden=true;pendingBox=null}}catch(err){msg.textContent='Неверный PIN для этой копии.'}$('restorePin').value=''};
 function download(name,content,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
 /* ---------- запуск ---------- */
-function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;$('entryDateButton').textContent=formatEntryDate(selectedDate);fillCats();render();save();if(!data.setupDone)openSetup()}
+function start(){$('lock').hidden=true;$('app').hidden=false;$('entryDate').value=selectedDate;$('entryDateButton').textContent=formatEntryDate(selectedDate);fillCats();$('storageWarning').hidden=!storageCorrupt;render();save();if(!data.setupDone&&!storageCorrupt)openSetup()
+ if(storageCorrupt){try{history.scrollRestoration='manual'}catch(e){}const up=()=>window.scrollTo(0,0);up();requestAnimationFrame(up);window.addEventListener('load',()=>setTimeout(up,50),{once:true})} // предупреждение должно быть видно сразу
+}
 $('unlockForm').onsubmit=async e=>{
  e.preventDefault();const msg=$('unlockMsg');msg.textContent='';
  try{const box=JSON.parse(localStorage.getItem(KEY_ENC));const o=await openWith($('unlockPin').value,box);ckey=o.key;csalt=o.salt;data=normalize(o.obj);$('unlockPin').value='';start()}
- catch(err){msg.textContent='Неверный PIN.';$('unlockPin').value='';await new Promise(r=>setTimeout(r,800))}
+ catch(err){msg.textContent='Не удалось открыть: неверный PIN или данные повреждены.';$('unlockPin').value='';await new Promise(r=>setTimeout(r,800))}
 };
 $('forgotPin').onclick=()=>{$('forgotBox').hidden=false};
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){hiddenAt=Date.now();return}
  if(ckey&&hiddenAt&&Date.now()-hiddenAt>180000){location.reload();return} // автоблокировка через 3 минуты в фоне
- if(data&&!$('app').hidden)render();
+ if(data&&!$('app').hidden){syncToday();render()}
 });
+setInterval(()=>{if(data&&!$('app').hidden&&syncToday())render()},30000);
 let encStored=null,plainStored=null;
 try{encStored=localStorage.getItem(KEY_ENC);plainStored=localStorage.getItem(KEY)}catch(e){}
-if(encStored){$('lock').hidden=false;setTimeout(()=>$('unlockPin').focus(),300)}
-else{try{data=normalize(plainStored?JSON.parse(plainStored):null)}catch(e){data=normalize(null);storageCorrupt=true}start();if(storageCorrupt)$('storageWarning').hidden=false}
+let encOk=false;
+if(encStored){try{encOk=validBox(JSON.parse(encStored))}catch(e){}}
+if(encStored&&!encOk){data=normalize(null);storageCorrupt=true;start()}
+else if(encStored){$('lock').hidden=false;setTimeout(()=>$('unlockPin').focus(),300)}
+else{
+ try{
+  const p=plainStored?JSON.parse(plainStored):null;
+  if(plainStored&&(!p||typeof p!=='object'||Array.isArray(p)||('entries' in p&&!Array.isArray(p.entries))))throw new Error('bad');
+  data=normalize(p);
+ }catch(e){data=normalize(null);storageCorrupt=true}
+ start();
+}
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script></body></html>

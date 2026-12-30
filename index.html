@@ -264,6 +264,7 @@ footer{text-align:center;color:var(--dim);font-size:10px;padding:20px 0}
 </div>
 
 <main id="app" hidden>
+<div id="storageWarning" class="secure" hidden role="alert" style="margin:10px 0;border-color:#b07a2c">⚠️ Локальные данные не удалось прочитать. Сохранение отключено, чтобы не затереть исходную информацию. Восстанови резервную копию через раздел «Резервная копия». Не очищай данные сайта и не переустанавливай приложение.</div>
 <header class="top">
  <div class="brand"><img src="Icon-192.PNG" alt=""><span class="goldtext">WinanSy</span></div>
  <div class="topr"><div class="date" id="today"></div><button class="gear" id="openSetup" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
@@ -418,7 +419,7 @@ function normalize(raw){
 }
 
 /* ---------- хранение и шифрование ---------- */
-let data=null,ckey=null,csalt=null,chain=Promise.resolve();
+let data=null,ckey=null,csalt=null,chain=Promise.resolve(),storageCorrupt=false;
 async function deriveKey(pin,salt){
  const base=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -434,10 +435,11 @@ async function openWith(pin,box){
  return {key,salt:unb64(box.salt),obj:JSON.parse(td.decode(pt))};
 }
 async function persist(){
+ if(storageCorrupt)throw new Error('Хранилище повреждено: сохранение заблокировано до восстановления');
  if(ckey){localStorage.setItem(KEY_ENC,JSON.stringify(await sealWith(ckey,csalt,data)));localStorage.removeItem(KEY)}
  else{localStorage.setItem(KEY,JSON.stringify(data));localStorage.removeItem(KEY_ENC)}
 }
-const save=()=>{chain=chain.then(persist).catch(()=>alert('Не удалось сохранить данные на устройстве. Скачай резервную копию.'))};
+const save=()=>{if(storageCorrupt)return;chain=chain.then(persist).catch(()=>alert('Не удалось сохранить данные на устройстве. Скачай резервную копию.'))};
 
 /* ---------- формат денег ---------- */
 const fmt=n=>{try{return new Intl.NumberFormat('ru-RU',{style:'currency',currency:data.settings.currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (Number(n)||0).toFixed(2)}};
@@ -704,7 +706,7 @@ $('entryForm').onsubmit=e=>{
   data.cash+=newImpact-oldImpact;
   data.entries[editingEntryId]={...old,type,amount,note:$('note').value,date:operationDate,createdAt:old.createdAt||new Date().toISOString(),cat:$('cat').value};
  }else{
-  if(type==='debt'){const d=data.debts.find(x=>x.id===$('debtWhich').value);if(!d){alert('Сначала выбери открытый долг.');return}d.amount=Math.max(0,d.amount-amount)}
+  if(type==='debt'){const d=data.debts.find(x=>x.id===$('debtWhich').value);if(!d){alert('Сначала выбери открытый долг.');return}if(amount>d.amount+0.000001){alert('Платёж превышает остаток долга. Максимальная сумма: '+fmt(d.amount));return}d.amount=Math.max(0,d.amount-amount)}
   const ent={type,amount,note:$('note').value,date:operationDate,createdAt:new Date().toISOString()};
   if(type!=='debt')ent.cat=$('cat').value;else ent.debtId=$('debtWhich').value;
   data.entries.push(ent);data.cash+=type==='income'?amount:-amount;
@@ -718,7 +720,7 @@ $('backup').onclick=async()=>{
  download('winansy-backup-'+dayKey()+'.json',JSON.stringify(body,null,1),'application/json');render();
 };
 let pendingBox=null;
-function restoreFrom(obj){if(!obj||typeof obj!=='object'||!('cash' in obj)||!Array.isArray(obj.entries))throw new Error('bad');if(!confirm('Заменить текущие данные данными из копии? Операций в копии: '+obj.entries.length))return false;const keepKey=ckey,keepSalt=csalt;data=normalize(obj);data.setupDone=true;ckey=keepKey;csalt=keepSalt;save();render();return true}
+function restoreFrom(obj){if(!obj||typeof obj!=='object'||!('cash' in obj)||!Array.isArray(obj.entries))throw new Error('bad');if(!confirm('Заменить текущие данные данными из копии? Операций в копии: '+obj.entries.length))return false;const keepKey=ckey,keepSalt=csalt;data=normalize(obj);data.setupDone=true;ckey=keepKey;csalt=keepSalt;storageCorrupt=false;$('storageWarning').hidden=true;save();render();return true}
 $('restoreBtn').onclick=()=>$('restoreFile').click();
 $('restoreFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const msg=$('restoreMsg');try{const p=JSON.parse(r.result);if(p&&p.winansy==='enc-backup'){pendingBox=p;$('restorePinForm').hidden=false;$('restorePin').focus();msg.textContent=''}else if(restoreFrom(p))msg.textContent='Восстановлено из копии.'}catch(err){msg.textContent='Этот файл не похож на резервную копию WinanSy.'}e.target.value=''};r.readAsText(f)};
 $('restorePinForm').onsubmit=async e=>{e.preventDefault();const msg=$('restoreMsg');try{const o=await openWith($('restorePin').value,pendingBox);if(restoreFrom(o.obj)){msg.textContent='Восстановлено из зашифрованной копии.';$('restorePinForm').hidden=true;pendingBox=null}}catch(err){msg.textContent='Неверный PIN для этой копии.'}$('restorePin').value=''};
@@ -741,7 +743,7 @@ document.addEventListener('visibilitychange',()=>{
 let encStored=null,plainStored=null;
 try{encStored=localStorage.getItem(KEY_ENC);plainStored=localStorage.getItem(KEY)}catch(e){}
 if(encStored){$('lock').hidden=false;setTimeout(()=>$('unlockPin').focus(),300)}
-else{try{data=normalize(plainStored?JSON.parse(plainStored):null)}catch(e){data=normalize(null)}start()}
+else{try{data=normalize(plainStored?JSON.parse(plainStored):null)}catch(e){data=normalize(null);storageCorrupt=true}start();if(storageCorrupt)$('storageWarning').hidden=false}
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script></body></html>
